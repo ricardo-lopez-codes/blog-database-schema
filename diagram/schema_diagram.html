@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blog Database Architecture — PostgreSQL ER &amp; MongoDB Document Model</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #0d1117;
+      --bg-surface: #161b22;
+      --bg-elevated: #1c2128;
+      --border-default: #30363d;
+      --text-primary: #f0f6fc;
+      --text-secondary: #8b949e;
+      --accent-blue: #58a6ff;
+      --accent-green: #3fb950;
+      --accent-purple: #d2a8ff;
+      --accent-amber: #d29922;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      padding: 32px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 24px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border-default);
+    }
+
+    .title-group h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .title-group p {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent-blue);
+      background: #21262d;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1100px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-default);
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid;
+    }
+
+    .badge-sql {
+      color: var(--accent-blue);
+      border-color: rgba(88, 166, 255, 0.4);
+      background: rgba(88, 166, 255, 0.1);
+    }
+
+    .badge-mongo {
+      color: var(--accent-green);
+      border-color: rgba(63, 185, 80, 0.4);
+      background: rgba(63, 185, 80, 0.1);
+    }
+
+    .mermaid-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+      padding: 20px;
+      overflow-x: auto;
+    }
+
+    .mermaid-wrap svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .mongo-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .doc-box {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .doc-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .collection-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent-green);
+    }
+
+    .ref-tag {
+      font-size: 0.75rem;
+      color: var(--accent-purple);
+      background: rgba(210, 168, 255, 0.1);
+      border: 1px solid rgba(210, 168, 255, 0.35);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: #c9d1d9;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+
+    .key { color: #79c0ff; }
+    .type { color: #a5d6ff; }
+    .fk { color: #d2a8ff; font-weight: 600; }
+    .comment { color: #8b949e; }
+
+    .strategy-note {
+      background: rgba(63, 185, 80, 0.08);
+      border: 1px solid rgba(63, 185, 80, 0.3);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 0.86rem;
+      color: #c9d1d9;
+    }
+
+    .strategy-note strong {
+      color: var(--accent-green);
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.9rem;
+    }
+
+    .strategy-note ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 14px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    @media print {
+      .actions { display: none; }
+      body { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Blog Platform Database Architecture</h1>
+        <p>PostgreSQL Relational ER Diagram &amp; MongoDB Referenced Document Strategy</p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="export-svg">Export ER SVG</button>
+        <button class="btn" id="export-png">Export ER PNG (2x)</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Left Panel: Relational ER Diagram -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>Entity-Relationship Diagram</span>
+          </div>
+          <span class="badge badge-sql">PostgreSQL</span>
+        </div>
+
+        <div class="mermaid-wrap" id="er-container">
+          <pre class="mermaid">
+erDiagram
+    USERS ||--o{ POSTS : "authors (user_id)"
+    USERS ||--o{ COMMENTS : "writes (user_id)"
+    POSTS ||--o{ COMMENTS : "receives (post_id)"
+
+    USERS {
+        serial id PK
+        varchar(50) username UK "NOT NULL"
+        varchar(255) email UK "NOT NULL"
+        varchar(255) password_hash "NOT NULL"
+        text bio
+        timestamptz created_at "DEFAULT NOW()"
+    }
+
+    POSTS {
+        serial id PK
+        integer user_id FK "ON DELETE CASCADE"
+        varchar(200) title "NOT NULL"
+        varchar(220) slug UK "NOT NULL"
+        text content "NOT NULL"
+        varchar(20) status "draft|published|archived"
+        timestamptz published_at
+        timestamptz created_at "DEFAULT NOW()"
+        timestamptz updated_at "DEFAULT NOW()"
+    }
+
+    COMMENTS {
+        serial id PK
+        integer post_id FK "ON DELETE CASCADE"
+        integer user_id FK "ON DELETE CASCADE"
+        text body "NOT NULL"
+        timestamptz created_at "DEFAULT NOW()"
+    }
+          </pre>
+        </div>
+
+        <div class="legend">
+          <span><i class="dot" style="background: var(--accent-blue);"></i> PK = Primary Key</span>
+          <span><i class="dot" style="background: var(--accent-purple);"></i> FK = Foreign Key (Indexed + Cascade Delete)</span>
+          <span><i class="dot" style="background: var(--accent-amber);"></i> UK = Unique Constraint</span>
+          <span><i class="dot" style="background: var(--accent-green);"></i> ||--o{ = One-to-Many (1:N)</span>
+        </div>
+      </section>
+
+      <!-- Right Panel: MongoDB Document Reference Strategy -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>Document Reference Strategy</span>
+          </div>
+          <span class="badge badge-mongo">MongoDB</span>
+        </div>
+
+        <div class="mongo-stack">
+          <div class="doc-box">
+            <div class="doc-box-header">
+              <span class="collection-name">users</span>
+              <span class="ref-tag">Root Collection</span>
+            </div>
+            <pre>{
+  <span class="key">_id</span>:           <span class="type">ObjectId</span>,
+  <span class="key">username</span>:      <span class="type">String</span>, <span class="comment">// Unique Index</span>
+  <span class="key">email</span>:         <span class="type">String</span>, <span class="comment">// Unique Index</span>
+  <span class="key">password_hash</span>: <span class="type">String</span>,
+  <span class="key">bio</span>:           <span class="type">String | null</span>,
+  <span class="key">created_at</span>:    <span class="type">ISODate</span>
+}</pre>
+          </div>
+
+          <div class="doc-box">
+            <div class="doc-box-header">
+              <span class="collection-name">posts</span>
+              <span class="ref-tag">user_id &rarr; users._id</span>
+            </div>
+            <pre>{
+  <span class="key">_id</span>:          <span class="type">ObjectId</span>,
+  <span class="fk">user_id</span>:      <span class="type">ObjectId</span>, <span class="comment">// Ref &amp; Index</span>
+  <span class="key">title</span>:        <span class="type">String</span>,
+  <span class="key">slug</span>:         <span class="type">String</span>,   <span class="comment">// Unique Index</span>
+  <span class="key">content</span>:      <span class="type">String</span>,
+  <span class="key">status</span>:       <span class="type">"draft" | "published" | "archived"</span>,
+  <span class="key">published_at</span>: <span class="type">ISODate | null</span>,
+  <span class="key">created_at</span>:   <span class="type">ISODate</span>,
+  <span class="key">updated_at</span>:   <span class="type">ISODate</span>
+}</pre>
+          </div>
+
+          <div class="doc-box">
+            <div class="doc-box-header">
+              <span class="collection-name">comments</span>
+              <span class="ref-tag">post_id &rarr; posts._id | user_id &rarr; users._id</span>
+            </div>
+            <pre>{
+  <span class="key">_id</span>:        <span class="type">ObjectId</span>,
+  <span class="fk">post_id</span>:    <span class="type">ObjectId</span>, <span class="comment">// Ref &amp; Compound Index</span>
+  <span class="fk">user_id</span>:    <span class="type">ObjectId</span>, <span class="comment">// Ref &amp; Index</span>
+  <span class="key">body</span>:       <span class="type">String</span>,
+  <span class="key">created_at</span>: <span class="type">ISODate</span>
+}</pre>
+          </div>
+
+          <div class="strategy-note">
+            <strong>Why Referencing Over Unbounded Embedding?</strong>
+            <ul>
+              <li><strong>16 MB BSON Limit:</strong> Viral posts can accumulate thousands of comments; embedding risks document overflow.</li>
+              <li><strong>Write Efficiency:</strong> Separate comment documents avoid rewriting the parent post on every new comment.</li>
+              <li><strong>Scalable Pagination:</strong> Comments can be paginated, sorted, and moderated independently via <code>{ post_id: 1, created_at: 1 }</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      themeVariables: {
+        darkMode: true,
+        background: "#0d1117",
+        primaryColor: "#161b22",
+        primaryTextColor: "#f0f6fc",
+        primaryBorderColor: "#58a6ff",
+        lineColor: "#8b949e",
+        secondaryColor: "#1c2128",
+        tertiaryColor: "#0d1117",
+        fontSize: "14px"
+      }
+    });
+
+    function getErSvg() {
+      return document.querySelector("#er-container svg");
+    }
+
+    document.getElementById("export-svg").addEventListener("click", () => {
+      const svg = getErSvg();
+      if (!svg) return;
+      const serializer = new XMLSerializer();
+      const source = serializer.serializeToString(svg);
+      const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "blog_er_diagram.svg";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("export-png").addEventListener("click", () => {
+      const svg = getErSvg();
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      const scale = 2;
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(rect.width * scale);
+      canvas.height = Math.ceil(rect.height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#0d1117";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const serializer = new XMLSerializer();
+      const svgStr = serializer.serializeToString(svg);
+      const img = new Image();
+      const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        const pngUrl = canvas.toDataURL("image/png");
+        const a = document.createElement("a");
+        a.href = pngUrl;
+        a.download = "blog_er_diagram.png";
+        a.click();
+      };
+      img.src = url;
+    });
+  </script>
+</body>
+</html>
